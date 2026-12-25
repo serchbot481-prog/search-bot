@@ -1,0 +1,63 @@
+name: Video research
+on:
+  workflow_dispatch:
+    inputs:
+      focus:
+        description: What to study
+        type: choice
+        options: [script, visuals, sound, all]
+        default: script
+      type:
+        description: Video type
+        type: choice
+        options: [all, history, geography, science]
+        default: all
+      limit:
+        description: How many videos to analyze
+        default: "10"
+permissions:
+  contents: read
+concurrency: research
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      FOCUS: ${{ inputs.focus }}
+      TYPE: ${{ inputs.type }}
+      LIMIT: ${{ inputs.limit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Load earlier results
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Find videos
+        run: python research.py collect
+        env:
+          YT_KEY: ${{ secrets.YT_KEY }}
+      - name: Analyze
+        run: python research.py run
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      - name: Report
+        run: python research.py report | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Save results
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Download link
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: data
