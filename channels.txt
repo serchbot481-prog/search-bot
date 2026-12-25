@@ -1,0 +1,3 @@
+# Optional. Leave empty and channels are found automatically.
+# One per line: type,@handle
+# history,@ExampleChannel
